@@ -9,6 +9,11 @@ class Api::V1::TodosControllerTest < ActionDispatch::IntegrationTest
     text/plain
   ].freeze
 
+  setup do
+    log_in
+    assert_response :created
+  end
+
   CROSS_SITE_CONTENT_TYPES.each do |content_type|
     test "create rejects #{content_type}" do
       assert_no_difference("Todo.count") do
@@ -69,5 +74,31 @@ class Api::V1::TodosControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_difference("Todo.count", -1) { delete "/api/v1/todos/#{todo.id}" }
     assert_response :no_content
+  end
+
+  test "index returns only my todos" do
+    get "/api/v1/todos"
+    assert_equal todos(:one, :two).map(&:id).sort, response.parsed_body.map { |todo| todo["id"] }.sort
+  end
+
+  test "another user's todo is not found" do
+    path = "/api/v1/todos/#{todos(:others).id}"
+
+    get path
+    assert_response :not_found
+    patch path, params: { todo: { title: "stolen" } }, as: :json
+    assert_response :not_found
+    assert_no_difference("Todo.count") { delete path }
+    assert_response :not_found
+    assert_equal "Others", todos(:others).reload.title
+  end
+
+  test "create and update cannot choose the owner" do
+    post "/api/v1/todos", params: { todo: { title: "ok", user_id: users(:other).id } }, as: :json
+    assert_response :created
+    assert_equal users(:owner).id, Todo.find(response.parsed_body["id"]).user_id
+
+    patch "/api/v1/todos/#{todos(:one).id}", params: { todo: { user_id: users(:other).id } }, as: :json
+    assert_equal users(:owner).id, todos(:one).reload.user_id
   end
 end

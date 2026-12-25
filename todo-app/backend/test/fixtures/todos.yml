@@ -1,11 +1,17 @@
-# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
-
 one:
+  user: owner
   title: MyString
   description: MyText
   completed: false
 
 two:
+  user: owner
   title: MyString
+  description: MyText
+  completed: false
+
+others:
+  user: other
+  title: Others
   description: MyText
   completed: false

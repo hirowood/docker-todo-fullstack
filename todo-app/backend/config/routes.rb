@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   # API routes
   namespace :api do
     namespace :v1 do
+      resource :session, only: [:create, :show, :destroy]
       resources :todos
     end
   end

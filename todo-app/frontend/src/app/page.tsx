@@ -5,12 +5,33 @@ import { Todo, CreateTodoData } from '../types/todo';
 import { todoService } from '../services/todoService';
 import TodoForm from '../components/TodoForm';
 import TodoItem from '../components/TodoItem';
+import LoginForm from '../components/LoginForm';
+import { ApiError } from '../services/api';
+import { authService } from '../services/authService';
 
 const TodoApp: React.FC = () => {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const showLogin = () => {
+    setTodos([]);
+    setEditingTodo(null);
+    setError(null);
+    setLoggedIn(false);
+  };
+
+  // ログインしていないか、期限が切れていれば、ログイン画面に戻す
+  const handleError = (error: unknown, message: string) => {
+    if (error instanceof ApiError && error.status === 401) {
+      showLogin();
+      return;
+    }
+    setError(message);
+    console.error(message, error);
+  };
 
   // Todoリストの取得
   const fetchTodos = async () => {
@@ -20,8 +41,7 @@ const TodoApp: React.FC = () => {
       const data = await todoService.getTodos();
       setTodos(data);
     } catch (error) {
-      setError('Todoの取得に失敗しました');
-      console.error('Failed to fetch todos:', error);
+      handleError(error, 'Todoの取得に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -39,8 +59,7 @@ const TodoApp: React.FC = () => {
       const newTodo = await todoService.createTodo(data);
       setTodos([newTodo, ...todos]);
     } catch (error) {
-      setError('Todoの作成に失敗しました');
-      console.error('Failed to create todo:', error);
+      handleError(error, 'Todoの作成に失敗しました');
     }
   };
 
@@ -53,8 +72,7 @@ const TodoApp: React.FC = () => {
         todo.id === id ? { ...todo, completed } : todo
       ));
     } catch (error) {
-      setError('Todoの更新に失敗しました');
-      console.error('Failed to update todo:', error);
+      handleError(error, 'Todoの更新に失敗しました');
     }
   };
 
@@ -70,8 +88,7 @@ const TodoApp: React.FC = () => {
       ));
       setEditingTodo(null);
     } catch (error) {
-      setError('Todoの編集に失敗しました');
-      console.error('Failed to edit todo:', error);
+      handleError(error, 'Todoの編集に失敗しました');
     }
   };
 
@@ -84,14 +101,31 @@ const TodoApp: React.FC = () => {
       await todoService.deleteTodo(id);
       setTodos(todos.filter(todo => todo.id !== id));
     } catch (error) {
-      setError('Todoの削除に失敗しました');
-      console.error('Failed to delete todo:', error);
+      handleError(error, 'Todoの削除に失敗しました');
+    }
+  };
+
+  const handleLogin = () => {
+    setLoggedIn(true);
+    fetchTodos();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+      showLogin();
+    } catch (error) {
+      handleError(error, 'ログアウトに失敗しました');
     }
   };
 
   // 統計情報の計算
   const completedCount = todos.filter(todo => todo.completed).length;
   const totalCount = todos.length;
+
+  if (!loggedIn) {
+    return <LoginForm onLogin={handleLogin} />;
+  }
 
   if (loading) {
     return (
@@ -108,6 +142,15 @@ const TodoApp: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* ヘッダー */}
+        <div className="text-right">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="text-gray-600 hover:text-gray-900 font-medium text-sm px-3 py-1 rounded border border-gray-300 bg-white hover:bg-gray-50 transition-colors"
+          >
+            ログアウト
+          </button>
+        </div>
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">
             📝 Todo アプリ

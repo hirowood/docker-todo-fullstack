@@ -2,9 +2,14 @@
 # development, test). The code here should be idempotent so that it can be executed at any point in every environment.
 # The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
 
+# サンプルの Todo は開発用。本番には入れない
+abort "本番ではサンプルを入れません。" if Rails.env.production?
+
+user = User.first or abort "先に rails user:set でアカウントを作ってください。"
+
 # Create sample todos if none exist
-if Todo.count == 0
-  Todo.create!([
+if user.todos.empty?
+  user.todos.create!([
     {
       title: "Docker環境の構築",
       description: "Rails + Next.js + MySQL の開発環境をDockerで構築する",
@@ -22,7 +27,7 @@ if Todo.count == 0
     },
     {
       title: "認証機能の追加",
-      description: "ユーザー登録・ログイン機能を実装する（将来予定）",
+      description: "ログイン機能を実装する",
       completed: false
     },
     {
