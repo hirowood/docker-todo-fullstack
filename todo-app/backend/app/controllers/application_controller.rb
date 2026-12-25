@@ -5,6 +5,10 @@ class ApplicationController < ActionController::API
   before_action :require_login
   before_action :require_json_for_writes
 
+  rescue_from ActiveRecord::ValueTooLong do
+    render json: { error: "入力が長すぎます" }, status: :unprocessable_entity
+  end
+
   private
 
   def require_login

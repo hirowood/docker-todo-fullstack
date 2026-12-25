@@ -16,6 +16,21 @@ class Api::V1::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal({ "email" => "owner@example.com" }, response.parsed_body)
   end
 
+  test "the cookie expires after 14 days" do
+    log_in
+    expires = Time.zone.parse(response.headers["Set-Cookie"].to_s[/expires=([^;]+)/i, 1])
+    assert_in_delta 14.days.from_now, expires, 1.minute
+  end
+
+  test "the cookie is sent only over https when https is required" do
+    log_in
+    assert_no_match(/;\s*secure/i, response.headers["Set-Cookie"].to_s)
+
+    https!
+    with_force_ssl { log_in }
+    assert_match(/;\s*secure/i, response.headers["Set-Cookie"].to_s)
+  end
+
   test "login ignores case and spaces around the email" do
     log_in(email: " Owner@Example.COM ")
     assert_response :created
@@ -112,5 +127,26 @@ class Api::V1::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
     log_in(headers: { "X-Forwarded-For" => "203.0.113.2" })
     assert_response :created
+  end
+
+  # Rack は Forwarded を X-Forwarded-For より優先する。入口が書き足すのは後者なので、前者は使わない
+  test "the Forwarded header is ignored" do
+    10.times do |i|
+      log_in(password: "wrong-password-1", headers: { "X-Forwarded-For" => "203.0.113.1", "Forwarded" => "for=198.51.100.#{i}" })
+      assert_response :unauthorized
+    end
+
+    log_in(headers: { "X-Forwarded-For" => "203.0.113.1", "Forwarded" => "for=198.51.100.99" })
+    assert_response :too_many_requests
+  end
+
+  private
+
+  def with_force_ssl
+    config = Rails.application.config
+    original, config.force_ssl = config.force_ssl, true
+    yield
+  ensure
+    config.force_ssl = original
   end
 end

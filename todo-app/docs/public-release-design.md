@@ -107,7 +107,8 @@
 - ログインは、同じ接続元から15分に10回まで。Rails 8 の `rate_limit` を使う。回数は `tmp/cache` に記録し、
   Rails のプロセスが複数でも合算されるようにする。標準の `FileStore` は同時に届くと数え漏れるため、
   1件ずつ数える `LoginAttemptStore` を使う。
-- 接続元は `X-Forwarded-For` で見分ける。HTTPS の入口が、この値を書き足すか上書きすることを前提とする。
+- 接続元は `X-Forwarded-For` だけで見分け、`Forwarded` は使わない。HTTPS の入口が `X-Forwarded-For` を
+  書き足すか上書きすることを前提とする。設定漏れは見た目では分からないため、README の確認コマンドで確かめる。
 - JSON 以外の書き込みを拒否する今の仕組みは残す。
 - 画面と API の住所が同じになるため、`rack-cors` は外す。ほかのサイトからの利用は許可しない。
 

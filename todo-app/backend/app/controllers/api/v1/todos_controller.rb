@@ -45,6 +45,6 @@ class Api::V1::TodosController < ApplicationController
   end
 
   def todo_params
-    params.require(:todo).permit(:title, :description, :completed)
+    params.expect(todo: [ :title, :description, :completed ])
   end
 end

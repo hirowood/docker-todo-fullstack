@@ -20,7 +20,7 @@ class Api::V1::SessionsController < ApplicationController
         expires: Session::LIFETIME,
         httponly: true,
         same_site: :lax,
-        secure: Rails.env.production?
+        secure: Rails.application.config.force_ssl
       }
       render json: { email: user.email }, status: :created
     else

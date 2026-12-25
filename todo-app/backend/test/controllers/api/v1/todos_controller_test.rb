@@ -76,6 +76,28 @@ class Api::V1::TodosControllerTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "values that do not fit are refused without an error" do
+    todo = todos(:one)
+
+    [ { title: "a" * 256 }, { title: "a", description: "a" * 70_000 } ].each do |values|
+      assert_no_difference("Todo.count") { post "/api/v1/todos", params: { todo: values }, as: :json }
+      assert_response :unprocessable_entity
+      patch "/api/v1/todos/#{todo.id}", params: { todo: values }, as: :json
+      assert_response :unprocessable_entity
+    end
+    assert_equal "MyString", todo.reload.title
+
+    post "/api/v1/todos", params: { todo: { title: "a" * 255 } }, as: :json
+    assert_response :created
+  end
+
+  test "a todo of the wrong shape is refused without an error" do
+    [ { todo: [ "x" ] }, { todo: "x" }, { todo: nil }, {} ].each do |body|
+      assert_no_difference("Todo.count") { post "/api/v1/todos", params: body, as: :json }
+      assert_equal 400, response.status, body.inspect
+    end
+  end
+
   test "index returns only my todos" do
     get "/api/v1/todos"
     assert_equal todos(:one, :two).map(&:id).sort, response.parsed_body.map { |todo| todo["id"] }.sort
