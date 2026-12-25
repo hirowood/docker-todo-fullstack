@@ -1,0 +1,78 @@
+# 本番用の構成。
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# - 外から届くのは frontend だけ。backend と db はポートを開かない。
+# - frontend もこの機械の中 (127.0.0.1) だけに開く。インターネットに公開するときは、
+#   HTTPS の入口を手前に置き、そこから 127.0.0.1 につなぐ。
+# - 公開する前に、CLAUDE.md の4条件を確認する。
+
+name: todo-app-prod
+
+services:
+  db:
+    image: mysql:8.4.13
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env がありません。README の手順で作ってください}
+      MYSQL_DATABASE: todo_production
+      MYSQL_USER: todo_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # 初期化中の仮の MySQL は TCP で応答しないため、127.0.0.1 を指定して見分ける
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    networks:
+      - data
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        BUNDLE_WITHOUT: development:test
+    # server.pid は前回の異常終了で残ることがあり、あると Rails が起動しない
+    command: bash -c "rm -f tmp/pids/server.pid && bundle exec rails db:migrate && exec bundle exec rails server -b 0.0.0.0"
+    environment:
+      DATABASE_HOST: db
+      DATABASE_USERNAME: todo_user
+      DATABASE_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
+      RAILS_ENV: production
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?.env がありません。README の手順で作ってください}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    networks:
+      - web
+      - data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - web
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  web:
+  # DB につながるのは backend だけ。外への通信もできない
+  data:
+    internal: true
