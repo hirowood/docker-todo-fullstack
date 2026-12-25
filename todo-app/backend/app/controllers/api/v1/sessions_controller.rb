@@ -4,7 +4,7 @@ class Api::V1::SessionsController < ApplicationController
 
   skip_before_action :require_login, only: :create
 
-  rate_limit to: 10, within: 15.minutes, only: :create, store: LOGIN_ATTEMPTS, with: -> {
+  rate_limit to: 10, within: 15.minutes, only: :create, store: LOGIN_ATTEMPTS, by: -> { visitor_line }, with: -> {
     render json: { error: "試した回数が多すぎます。15分ほど待ってからやり直してください" }, status: :too_many_requests
   }
 
@@ -39,5 +39,14 @@ class Api::V1::SessionsController < ApplicationController
     current_session.destroy!
     cookies.delete(:session_id)
     head :no_content
+  end
+
+  private
+
+  # IPv6 は1つの回線の中でアドレスをいくらでも変えられるため、回線を表す先頭の /64 で数える。
+  # native は、IPv6 の形で書かれた IPv4 (::ffff:203.0.113.1) を元の IPv4 に戻す
+  def visitor_line
+    ip = IPAddr.new(request.remote_ip).native
+    ip.ipv6? ? ip.mask(64).to_s : ip.to_s
   end
 end

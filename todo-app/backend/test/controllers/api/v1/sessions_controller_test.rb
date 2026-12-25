@@ -129,6 +129,29 @@ class Api::V1::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  # IPv6 では、1つの回線 (/64) の中でアドレスをいくらでも変えられる
+  test "changing the IPv6 address within one line does not reset the count" do
+    10.times do |i|
+      log_in(password: "wrong-password-1", headers: { "X-Forwarded-For" => "2001:db8:1:2::#{i + 1}" })
+      assert_response :unauthorized
+    end
+
+    log_in(headers: { "X-Forwarded-For" => "2001:db8:1:2:ffff:ffff:ffff:ffff" })
+    assert_response :too_many_requests
+    log_in(headers: { "X-Forwarded-For" => "2001:db8:1:3::1" })
+    assert_response :created
+  end
+
+  # ::ffff:203.0.113.1 は IPv4 の別の書き方。先頭の /64 で数えると、すべての IPv4 が1つにまとまってしまう
+  test "an IPv4 address written as IPv6 is counted as that IPv4 address" do
+    10.times { log_in(password: "wrong-password-1", headers: { "X-Forwarded-For" => "::ffff:203.0.113.1" }) }
+
+    log_in(headers: { "X-Forwarded-For" => "203.0.113.1" })
+    assert_response :too_many_requests
+    log_in(headers: { "X-Forwarded-For" => "::ffff:203.0.113.2" })
+    assert_response :created
+  end
+
   # Rack は Forwarded を X-Forwarded-For より優先する。入口が書き足すのは後者なので、前者は使わない
   test "the Forwarded header is ignored" do
     10.times do |i|
