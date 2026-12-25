@@ -1,0 +1,24 @@
+# 環境変数・秘密情報
+.env
+.env.*
+!.env.example
+*.pem
+/backend/config/master.key
+
+# Rails の生成物
+/backend/tmp/
+/backend/log/
+/backend/storage/
+/backend/.bundle/
+/backend/vendor/bundle/
+
+# Node / Next.js の生成物
+node_modules/
+/frontend/.next/
+/frontend/out/
+*.tsbuildinfo
+npm-debug.log*
+
+# OS が作るファイル
+.DS_Store
+Thumbs.db
