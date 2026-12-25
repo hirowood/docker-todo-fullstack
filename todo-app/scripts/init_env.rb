@@ -22,7 +22,7 @@ begin
     values.each { |name, value| file.puts("#{name}=#{value}") }
   end
 rescue Errno::EEXIST
-  warn ".env はすでにあります。変更していません。"
+  warn ".env はすでにあります。変更していません。作り直すときは、先に .env.old などへ名前を変えてください。"
   exit 1
 end
 

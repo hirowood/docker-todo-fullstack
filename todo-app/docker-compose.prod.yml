@@ -13,10 +13,10 @@ services:
   db:
     image: mysql:8.4.13
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env がありません。README の手順で作ってください}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env に値がありません。README の手順で作ってください}
       MYSQL_DATABASE: todo_production
       MYSQL_USER: todo_user
-      MYSQL_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env に値がありません。README の手順で作ってください}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -39,9 +39,9 @@ services:
     environment:
       DATABASE_HOST: db
       DATABASE_USERNAME: todo_user
-      DATABASE_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
+      DATABASE_PASSWORD: ${DB_PASSWORD:?.env に値がありません。README の手順で作ってください}
       RAILS_ENV: production
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?.env がありません。README の手順で作ってください}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?.env に値がありません。README の手順で作ってください}
     depends_on:
       db:
         condition: service_healthy

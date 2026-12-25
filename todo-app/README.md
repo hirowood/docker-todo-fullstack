@@ -57,6 +57,9 @@ cd todo-app
 docker run --rm -v "${PWD}:/work" -w /work ruby:3.4.13 ruby scripts/init_env.rb
 ```
 
+起動時に「.env に値がありません」と出るときは、必要な値が入っていない古い `.env` が残っています。
+`.env.old` などへ名前を変えてから、もう一度上のコマンドを実行してください。
+
 3. 起動する
 ```bash
 docker compose up -d --build
