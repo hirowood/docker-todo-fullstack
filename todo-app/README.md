@@ -157,8 +157,9 @@ docker compose exec backend bundle exec rails generate migration CreateSomething
 # マイグレーション実行
 docker compose exec backend bundle exec rails db:migrate
 
-# データベースリセット
-docker compose exec backend bundle exec rails db:reset
+# データベースの作り直し (Todo もアカウントも消えるため、最後に作り直す)
+docker compose exec backend bundle exec rails db:drop db:create db:migrate
+docker compose exec backend bundle exec rails user:set
 ```
 
 ## 🏗️ プロジェクト構成
@@ -203,9 +204,6 @@ docker compose down
 ```bash
 # MySQLコンテナの状態確認
 docker compose logs db
-
-# データベースの再作成
-docker compose exec backend bundle exec rails db:drop db:create db:migrate db:seed
 ```
 
 ### ログの確認
@@ -230,6 +228,8 @@ docker compose -f docker-compose.prod.yml exec backend bundle exec rails user:se
 
 - 外から届くのは `frontend` だけです。`backend` と `db` はポートを開きません。
 - DB もアカウントも、開発用とは別です。
+- 公開先の機械では `scripts/init_env.rb` で `.env` を新しく作ります。開発用の `.env` を写すと、
+  ログインの Cookie に使う鍵まで同じになるためです。
 - 開発用と同時に動かすときは、`FRONTEND_PORT` で片方のポートを変えます。
 
 ### インターネットに公開するとき
@@ -241,6 +241,19 @@ docker compose -f docker-compose.prod.yml exec backend bundle exec rails user:se
 - **`X-Forwarded-For` に接続元の IP アドレスを書き足すか、上書きする。**
   ログインの回数制限が接続元を見分けるために使います。Caddy は標準で上書きします。
   nginx は `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` を設定します。
+
+この設定が漏れていても画面は普通に動くため、見ただけでは気づけません。入口を置いたら必ず確かめてください。
+接続元を偽りながらログインに11回失敗し、`429` と出れば合格です。`401` なら設定が漏れていて、
+パスワードを何度でも試せる状態です。(合格すると、試した接続元は15分間ログインできなくなります)
+
+```bash
+URL=https://公開する住所
+for i in $(seq 11); do
+  curl -s -o /dev/null -w '%{http_code}\n' -H "X-Forwarded-For: 198.51.100.$i" \
+    -H 'Content-Type: application/json' -d '{"email":"check@example.com","password":"check"}' \
+    "$URL/api/v1/session"
+done | tail -1
+```
 
 バックアップは自動では取りません。公開先が決まったら、別に用意してください。
 

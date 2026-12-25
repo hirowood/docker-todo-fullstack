@@ -8,8 +8,8 @@
 |---|---|
 | API に認証がある | ログインなしの要求が、一覧・詳細・作成・更新・削除のすべてで 401 になる |
 | `backend` が root 以外で動く | 確認コマンド 2 の結果が `0` 以外になる |
-| DB のパスワードを変えてある | 確認コマンド 3 の結果が両方 `0` で、確認コマンド 4 の結果が `1` になる |
-| `SECRET_KEY_BASE` を変えてある | 確認コマンド 3 の結果が両方 `0` で、新しい値を環境変数で渡している |
+| DB のパスワードを変えてある | 確認コマンド 3 が両方 `0`、4 が `1`、5 が `4` になる |
+| `SECRET_KEY_BASE` を変えてある | 確認コマンド 3 が両方 `0`、5 が `4` になる |
 
 「公開」には、サーバーやクラウドへのデプロイ、ngrok などのトンネル、ルーターのポート開放、
 `docker-compose.yml` のポートを `127.0.0.1` 以外に開くことを含む。
@@ -32,11 +32,18 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://$(docker compose -f docker-comp
 # 2. backend を動かしているユーザー (0 は root なので不合格)
 docker compose -f docker-compose.prod.yml exec -T backend id -u
 
-# 3. compose に既定値や固定値が残っているパスワード類の数 (両方 0 なら合格)
-grep -cE '^[ -]*[A-Z_]*(PASSWORD|SECRET_KEY_BASE)[:=] *(\$\{[A-Z_]+:-|[^$ ])' docker-compose.yml docker-compose.prod.yml
+# 3. パスワード類のうち ${名前:?} の形になっていない行の数 (両方 0 なら合格)
+for f in docker-compose.yml docker-compose.prod.yml; do
+  grep -vE '^ *#' "$f" | grep -iE 'PASSWORD|SECRET' | grep -cvE '\$\{[A-Z_]+:\?'
+done
 
 # 4. 今のパスワードで DB に接続できるか (1 なら合格)
 docker compose -f docker-compose.prod.yml exec -T backend bundle exec rails runner 'puts ActiveRecord::Base.connection.select_value("SELECT 1")'
+
+# 5. 実際に使われている4つの値のうち、init_env.rb が作る長いランダムな形の数 (4 なら合格。値は表示しない)
+{ docker compose -f docker-compose.prod.yml exec -T db printenv MYSQL_ROOT_PASSWORD MYSQL_PASSWORD
+  docker compose -f docker-compose.prod.yml exec -T backend printenv DATABASE_PASSWORD SECRET_KEY_BASE
+} | grep -cE '^([0-9a-f]{48}|[0-9a-f]{128})$'
 ```
 
 ### 変更するときの注意
