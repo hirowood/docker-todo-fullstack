@@ -1,9 +1,9 @@
-﻿source "https://rubygems.org"
+source "https://rubygems.org"
 
-ruby "3.2.0"
+ruby "~> 3.4.0"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem "rails", "~> 7.1.5", ">= 7.1.5.2"
+gem "rails", "~> 8.1.4"
 
 # Use mysql as the database for Active Record
 gem "mysql2", "~> 0.5"

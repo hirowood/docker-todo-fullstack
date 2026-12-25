@@ -1,61 +1,65 @@
-﻿
+﻿# 開発用の構成。本番用は docker-compose.prod.yml
+#
+# パスワードと鍵は .env から読む。値がなければ起動しない。
+# .env は scripts/init_env.rb で作る。
+
 services:
   db:
-    image: mysql:8.0
-    platform: linux/amd64
+    image: mysql:8.4.13
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
-      MYSQL_DATABASE: ${DB_NAME:-todo_development}
-      MYSQL_USER: ${DB_USER:-todo_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-todo_password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env がありません。README の手順で作ってください}
+      MYSQL_DATABASE: todo_development
+      MYSQL_USER: todo_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
     ports:
       - "127.0.0.1:${MYSQL_HOST_PORT:-3308}:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql84_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # 初期化中の仮の MySQL は TCP で応答しないため、127.0.0.1 を指定して見分ける
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
     networks:
       - todo-network
     restart: unless-stopped
 
   backend:
-    build: 
-      context: ./backend
-      dockerfile: Dockerfile
+    build: ./backend
     # 前回の異常終了で残った server.pid があると Rails が起動しないため、先に消す
     command: bash -c "rm -f tmp/pids/server.pid && exec bundle exec rails server -b 0.0.0.0"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3001}:3000"
     volumes:
       - ./backend:/app
-      - bundle_cache:/usr/local/bundle
     environment:
-      - DATABASE_HOST=db
-      - DATABASE_USERNAME=${DB_USER:-todo_user}
-      - DATABASE_PASSWORD=${DB_PASSWORD:-todo_password}
-      - DATABASE_NAME=${DB_NAME:-todo_development}
-      - RAILS_ENV=${RAILS_ENV:-development}
-      - RAILS_MAX_THREADS=${RAILS_MAX_THREADS:-5}
-      - SECRET_KEY_BASE=development_secret_key_12345
-      - RAILS_LOG_LEVEL=${LOG_LEVEL:-debug}
+      DATABASE_HOST: db
+      DATABASE_USERNAME: todo_user
+      DATABASE_PASSWORD: ${DB_PASSWORD:?.env がありません。README の手順で作ってください}
+      RAILS_ENV: ${RAILS_ENV:-development}
+      RAILS_MAX_THREADS: ${RAILS_MAX_THREADS:-5}
+      RAILS_LOG_LEVEL: ${LOG_LEVEL:-debug}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?.env がありません。README の手順で作ってください}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - todo-network
     restart: unless-stopped
 
   frontend:
-    build: 
+    build:
       context: ./frontend
-      dockerfile: Dockerfile
+      target: dev
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
+      # 部品 (node_modules) はイメージのものを使うため、ソースだけを共有する
+      - ./frontend/src:/app/src
     environment:
-      - NEXT_PUBLIC_API_URL=${API_URL:-http://localhost:3001}
-      - NODE_ENV=${NODE_ENV:-development}
-      - WATCHPACK_POLLING=${WATCHPACK_POLLING:-false}
+      WATCHPACK_POLLING: ${WATCHPACK_POLLING:-false}
     depends_on:
       - backend
     networks:
@@ -63,9 +67,8 @@ services:
     restart: unless-stopped
 
 volumes:
-  mysql_data:
-  bundle_cache:
-  frontend_node_modules:
+  # MySQL 8.0 のデータ (mysql_data) とは別の場所に置く
+  mysql84_data:
 
 networks:
   todo-network:

@@ -1,22 +1,24 @@
-FROM ruby:3.2.0
+FROM ruby:3.4.13
 
-# 作業ディレクトリを設定
 WORKDIR /app
 
-# gem のビルドに必要な gcc と MySQL のライブラリは ruby イメージに含まれる。
-# Debian 11 のパッケージは取得できなくなっているため、apt-get は使わない
+RUN useradd --uid 1000 --create-home rails
 
-# GemfileとGemfile.lockをコピー
+# 本番用のイメージでは development:test を渡し、開発用の gem を入れない
+ARG BUNDLE_WITHOUT=""
+ENV BUNDLE_WITHOUT=$BUNDLE_WITHOUT
+
+# gem のビルドに必要な gcc と MySQL のライブラリは ruby イメージに含まれるため、apt-get は使わない
 COPY Gemfile Gemfile.lock ./
+RUN BUNDLE_FROZEN=true bundle install
 
-# Bundlerをインストールしてgemをインストール
-RUN bundle install
-
-# アプリケーションコードをコピー
 COPY . .
 
-# ポートを公開
+# アプリが書き込む場所だけ、実行ユーザーのものにする
+RUN mkdir -p log tmp storage && chown -R rails:rails log tmp storage
+
+USER rails
+
 EXPOSE 3000
 
-# Railsサーバーを起動
 CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0"]
