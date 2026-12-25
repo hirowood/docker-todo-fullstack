@@ -1,0 +1,7 @@
+owner:
+  email: owner@example.com
+  password_digest: <%= BCrypt::Password.create("owner-password-1", cost: 4) %>
+
+other:
+  email: other@example.com
+  password_digest: <%= BCrypt::Password.create("other-password-1", cost: 4) %>

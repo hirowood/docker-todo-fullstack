@@ -9,7 +9,7 @@ Bundler.require(*Rails.groups)
 module App
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
-    config.load_defaults 7.1
+    config.load_defaults 8.1
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
@@ -28,5 +28,11 @@ module App
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # 画像を扱わないため、起動のたびに出る画像処理の警告を止める
+    config.active_storage.variant_processor = :disabled
+
+    # ログインの Cookie に使う
+    config.middleware.use ActionDispatch::Cookies
   end
 end

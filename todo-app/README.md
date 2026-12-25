@@ -5,14 +5,15 @@ Docker + Rails + Next.js + MySQL で構築されたモダンなTodoアプリケ�
 ## 🚀 特徴
 
 - **バックエンド**: Ruby on Rails (API mode)
-- **フロントエンド**: Next.js 14 + TypeScript
-- **データベース**: MySQL 8.0
+- **フロントエンド**: Next.js 16 + TypeScript
+- **データベース**: MySQL 8.4
 - **インフラ**: Docker & Docker Compose
 - **スタイリング**: TailwindCSS
 - **API**: RESTful API設計
 
 ## 📋 機能
 
+- ✅ ログイン (アカウントはコマンドで作る。登録画面はない)
 - ✅ Todo の作成、編集、削除
 - ✅ 完了/未完了の切り替え
 - ✅ リアルタイムな進捗表示
@@ -22,12 +23,11 @@ Docker + Rails + Next.js + MySQL で構築されたモダンなTodoアプリケ�
 ## 🛠️ 技術スタック
 
 ### バックエンド
-- Ruby on Rails 7.x (API mode)
-- MySQL 8.0
-- rack-cors (CORS対応)
+- Ruby 3.4 / Ruby on Rails 8.1 (API mode)
+- MySQL 8.4
 
 ### フロントエンド
-- Next.js 14
+- Next.js 16 / React 19
 - TypeScript
 - TailwindCSS
 - React Hooks
@@ -50,39 +50,54 @@ git clone <your-repository>
 cd todo-app
 ```
 
-2. 環境変数の設定（オプション）
+2. パスワードと鍵を作る
+
+ランダムな値を入れた `.env` ができます。すでにあるときは何も変えません。
 ```bash
-cp .env.example .env
-# 必要に応じて .env ファイルを編集
+docker run --rm -v "${PWD}:/work" -w /work ruby:3.4.13 ruby scripts/init_env.rb
 ```
 
-3. Docker コンテナの起動
-```bash
-# 全サービスを起動
-docker-compose up -d
+起動時に「.env に値がありません」と出るときは、必要な値が入っていない古い `.env` が残っています。
+`.env.old` などへ名前を変えてから、もう一度上のコマンドを実行してください。
 
-# または、ビルドから実行
-docker-compose up --build
+3. 起動する
+```bash
+docker compose up -d --build
+docker compose exec backend bundle exec rails db:migrate
 ```
 
-4. データベースのセットアップ
-```bash
-# マイグレーション実行
-docker-compose exec backend rails db:create
-docker-compose exec backend rails db:migrate
+4. アカウントを作る
 
-# 初期データの投入
-docker-compose exec backend rails db:seed
+メールアドレスとパスワード (12文字以上) を聞かれるので、入力します。
+同じメールアドレスでもう一度実行すると、パスワードを変更し、ログイン中の端末をすべてログアウトさせます。
+```bash
+docker compose exec backend bundle exec rails user:set
 ```
 
-5. アプリケーションにアクセス
-- **フロントエンド**: http://localhost:3000
-- **バックエンドAPI**: http://localhost:3001
-- **API Health Check**: http://localhost:3001/up
+サンプルの Todo を入れるとき (任意):
+```bash
+docker compose exec backend bundle exec rails db:seed
+```
+
+5. http://localhost:3000 を開いてログインする
+
+### 環境変数
+
+`.env` に書きます。上の3つは必須で、なければ起動しません。値を Git に入れないでください。
+
+| 名前 | 内容 |
+|---|---|
+| `DB_ROOT_PASSWORD` | MySQL の管理者のパスワード |
+| `DB_PASSWORD` | アプリが使う MySQL のパスワード |
+| `SECRET_KEY_BASE` | ログインの Cookie に署名する鍵 |
+| `FRONTEND_PORT` | 画面のポート (省略時 3000)。ほかのアプリと重なるときに変える |
+| `BACKEND_PORT` / `MYSQL_HOST_PORT` | 開発用の API と DB のポート (省略時 3001 / 3308) |
+
+DB のパスワードは、DB を初めて作るときに決まります。あとから `.env` だけを変えても変わらず、接続できなくなります。
 
 ## 📱 使用方法
 
-1. ブラウザで `http://localhost:3000` にアクセス
+1. ブラウザで `http://localhost:3000` にアクセスし、ログイン
 2. 「新しいTodoを追加」フォームでタスクを作成
 3. チェックボックスで完了/未完了を切り替え
 4. 「編集」ボタンでタスクの内容を変更
@@ -94,16 +109,26 @@ docker-compose exec backend rails db:seed
 ### ローカル開発
 ```bash
 # ログの確認
-docker-compose logs -f
+docker compose logs -f
 
 # バックエンドのコンソール
-docker-compose exec backend rails console
+docker compose exec backend bundle exec rails console
 
 # フロントエンドのシェル
-docker-compose exec frontend sh
+docker compose exec frontend sh
 ```
 
 ### API エンドポイント
+
+画面と同じ住所の `/api/v1` に送ると、`frontend` が `backend` へ中継します。
+ログイン以外は、ログインしていなければすべて 401 を返します。
+
+#### ログイン
+```
+POST   /api/v1/session     # ログイン (15分に10回まで)
+GET    /api/v1/session     # ログイン中のメールアドレス
+DELETE /api/v1/session     # ログアウト
+```
 
 #### Todo API
 ```
@@ -114,27 +139,30 @@ PUT    /api/v1/todos/:id   # Todo更新
 DELETE /api/v1/todos/:id   # Todo削除
 ```
 
-#### リクエスト例
+### テスト
 ```bash
-# Todo作成
-curl -X POST http://localhost:3001/api/v1/todos \
-  -H "Content-Type: application/json" \
-  -d '{"todo": {"title": "新しいタスク", "description": "説明", "completed": false}}'
+docker compose exec -e RAILS_ENV=test backend bundle exec rails db:schema:load
+docker compose exec -e RAILS_ENV=test backend bundle exec rails test
+```
 
-# Todo一覧取得
-curl http://localhost:3001/api/v1/todos
+### 部品を追加・更新したとき
+
+gem と npm の部品はイメージに入っています。`Gemfile.lock` や `package-lock.json` を変えたら、作り直します。
+```bash
+docker compose up -d --build
 ```
 
 ### データベース操作
 ```bash
 # マイグレーション作成
-docker-compose exec backend rails generate migration CreateSomething
+docker compose exec backend bundle exec rails generate migration CreateSomething
 
 # マイグレーション実行
-docker-compose exec backend rails db:migrate
+docker compose exec backend bundle exec rails db:migrate
 
-# データベースリセット
-docker-compose exec backend rails db:reset
+# データベースの作り直し (Todo もアカウントも消えるため、最後に作り直す)
+docker compose exec backend bundle exec rails db:drop db:create db:migrate
+docker compose exec backend bundle exec rails user:set
 ```
 
 ## 🏗️ プロジェクト構成
@@ -155,8 +183,10 @@ todo-app/
 │   │   ├── services/       # API service layer
 │   │   └── types/          # TypeScript types
 ├── mysql/                  # MySQL初期化スクリプト
-├── docker-compose.yml      # Docker Compose設定
-└── .env                    # 環境変数
+├── scripts/                # .env を作るスクリプト
+├── docker-compose.yml      # 開発用の構成
+├── docker-compose.prod.yml # 本番用の構成
+└── .env                    # パスワードと鍵 (Git に入れない)
 ```
 
 ## 🐛 トラブルシューティング
@@ -166,61 +196,72 @@ todo-app/
 #### ポートが使用中の場合
 ```bash
 # 使用中のポートを確認
-docker-compose ps
+docker compose ps
 netstat -tulpn | grep :3000
 
 # コンテナを停止
-docker-compose down
+docker compose down
 ```
 
 #### データベース接続エラー
 ```bash
 # MySQLコンテナの状態確認
-docker-compose logs db
-
-# データベースの再作成
-docker-compose exec backend rails db:drop db:create db:migrate db:seed
-```
-
-#### npm install エラー
-```bash
-# node_modulesを削除してクリーンインストール
-docker-compose exec frontend rm -rf node_modules
-docker-compose exec frontend npm install
+docker compose logs db
 ```
 
 ### ログの確認
 ```bash
 # 全サービスのログ
-docker-compose logs -f
+docker compose logs -f
 
 # 特定のサービスのログ
-docker-compose logs -f backend
-docker-compose logs -f frontend
-docker-compose logs -f db
+docker compose logs -f backend
+docker compose logs -f frontend
+docker compose logs -f db
 ```
 
-## 🚀 本番デプロイ
+## 🚀 本番用の構成
 
-### 環境変数の設定
+公開する前に、[CLAUDE.md](CLAUDE.md) の4条件を確認してください。
+
 ```bash
-# 本番用環境変数
-RAILS_ENV=production
-NODE_ENV=production
-DATABASE_URL=postgresql://user:password@host:port/database
-SECRET_KEY_BASE=your_secret_key_base
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec backend bundle exec rails user:set
 ```
 
-### Docker本番ビルド
+- 外から届くのは `frontend` だけです。`backend` と `db` はポートを開きません。
+- DB もアカウントも、開発用とは別です。
+- 公開先の機械では `scripts/init_env.rb` で `.env` を新しく作ります。開発用の `.env` を写すと、
+  ログインの Cookie に使う鍵まで同じになるためです。
+- 開発用と同時に動かすときは、`FRONTEND_PORT` で片方のポートを変えます。
+
+### インターネットに公開するとき
+
+`frontend` は `127.0.0.1` だけに開いています。HTTPS を受け持つ入口 (リバースプロキシー) を
+同じ機械に置き、そこから `http://127.0.0.1:3000` へつなぎます。入口には次の2つが必要です。
+
+- **HTTPS にする。** ログインの Cookie は HTTPS でしか送られません (`localhost` を除く)。
+- **`X-Forwarded-For` に接続元の IP アドレスを書き足すか、上書きする。**
+  ログインの回数制限が接続元を見分けるために使います。Caddy は標準で上書きします。
+  nginx は `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` を設定します。
+
+この設定が漏れていても画面は普通に動くため、見ただけでは気づけません。入口を置いたら必ず確かめてください。
+接続元を偽りながらログインに11回失敗し、`429` と出れば合格です。`401` なら設定が漏れていて、
+パスワードを何度でも試せる状態です。(合格すると、試した接続元は15分間ログインできなくなります)
+
 ```bash
-# 本番用Dockerfile作成
-# docker-compose.prod.yml 作成
-docker-compose -f docker-compose.prod.yml up -d
+URL=https://公開する住所
+for i in $(seq 11); do
+  curl -s -o /dev/null -w '%{http_code}\n' -H "X-Forwarded-For: 198.51.100.$i" \
+    -H 'Content-Type: application/json' -d '{"email":"check@example.com","password":"check"}' \
+    "$URL/api/v1/session"
+done | tail -1
 ```
+
+バックアップは自動では取りません。公開先が決まったら、別に用意してください。
 
 ## 📈 今後の拡張予定
 
-- [ ] ユーザー認証機能
 - [ ] チーム機能・共有Todo
 - [ ] 期限設定・通知機能
 - [ ] タグ・カテゴリ機能

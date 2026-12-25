@@ -18,7 +18,7 @@ const TodoForm: React.FC<TodoFormProps> = ({ onSubmit, editingTodo, onCancel }) 
     if (title.trim()) {
       onSubmit({
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: description.trim(),
         completed: editingTodo?.completed || false,
       });
       
@@ -46,6 +46,7 @@ const TodoForm: React.FC<TodoFormProps> = ({ onSubmit, editingTodo, onCancel }) 
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="やることを入力してください"
+            maxLength={255}
             required
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
           />
