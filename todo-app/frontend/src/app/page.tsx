@@ -13,7 +13,8 @@ const TodoApp: React.FC = () => {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loggedIn, setLoggedIn] = useState(true);
+  // null は、まだ確かめられていない状態
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const showLogin = () => {
@@ -40,6 +41,7 @@ const TodoApp: React.FC = () => {
       setError(null);
       const data = await todoService.getTodos();
       setTodos(data);
+      setLoggedIn(true);
     } catch (error) {
       handleError(error, 'Todoの取得に失敗しました');
     } finally {
@@ -106,7 +108,7 @@ const TodoApp: React.FC = () => {
   };
 
   const handleLogin = () => {
-    setLoggedIn(true);
+    setLoggedIn(null);
     fetchTodos();
   };
 
@@ -123,10 +125,6 @@ const TodoApp: React.FC = () => {
   const completedCount = todos.filter(todo => todo.completed).length;
   const totalCount = todos.length;
 
-  if (!loggedIn) {
-    return <LoginForm onLogin={handleLogin} />;
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
@@ -135,6 +133,28 @@ const TodoApp: React.FC = () => {
           <p className="text-gray-600 mt-4 text-center">読み込み中...</p>
         </div>
       </div>
+    );
+  }
+
+  if (loggedIn === false) {
+    return <LoginForm onLogin={handleLogin} />;
+  }
+
+  // 最初の取得に失敗し、ログインしているか分からないとき
+  if (loggedIn === null) {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center px-4">
+        <div className="bg-white rounded-lg shadow-md p-8 text-center">
+          <p role="alert" className="text-red-700 mb-4">{error}</p>
+          <button
+            type="button"
+            onClick={fetchTodos}
+            className="bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors font-medium"
+          >
+            もう一度試す
+          </button>
+        </div>
+      </main>
     );
   }
 
@@ -201,6 +221,8 @@ const TodoApp: React.FC = () => {
 
         {/* Todo作成・編集フォーム */}
         <TodoForm
+          // 編集の開始と終了で作り直し、入力欄を対象の Todo に合わせる
+          key={editingTodo?.id ?? 'new'}
           onSubmit={editingTodo ? handleEdit : handleCreate}
           editingTodo={editingTodo}
           onCancel={() => setEditingTodo(null)}
