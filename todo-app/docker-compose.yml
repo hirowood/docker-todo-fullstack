@@ -9,7 +9,7 @@ services:
       MYSQL_USER: ${DB_USER:-todo_user}
       MYSQL_PASSWORD: ${DB_PASSWORD:-todo_password}
     ports:
-      - "${MYSQL_HOST_PORT:-3308}:3306"
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3308}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -24,7 +24,7 @@ services:
     # 前回の異常終了で残った server.pid があると Rails が起動しないため、先に消す
     command: bash -c "rm -f tmp/pids/server.pid && exec bundle exec rails server -b 0.0.0.0"
     ports:
-      - "${BACKEND_PORT:-3001}:3000"
+      - "127.0.0.1:${BACKEND_PORT:-3001}:3000"
     volumes:
       - ./backend:/app
       - bundle_cache:/usr/local/bundle
@@ -48,7 +48,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules

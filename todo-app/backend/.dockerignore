@@ -7,3 +7,5 @@ log/*
 tmp/*
 vendor/bundle
 .bundle
+# 秘密鍵をイメージに入れない
+**/*.key
